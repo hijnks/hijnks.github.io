@@ -32,9 +32,9 @@ h2{font-weight:500;letter-spacing:-.03em;line-height:1.05}
 a:focus-visible{outline:3px solid var(--ember);outline-offset:4px}
 .eyes{transform-box:fill-box;transform-origin:50% 60%;animation:blink 7s infinite}
 @keyframes blink{0%,94%,100%{transform:scaleY(1)}96.5%{transform:scaleY(.08)}}
-/* The logo starts asleep: eyes shut for 5s, a groggy half-open, then awake and blinking as usual. */
-:is(.hero h1,.pin) .eyes{animation:wake 6.25s both,blink 7s 6.25s infinite}
-@keyframes wake{0%,80%{transform:scaleY(.2)}86%{transform:scaleY(.45)}91%{transform:scaleY(.2)}100%{transform:scaleY(1)}}
+/* The logo starts asleep: no eyes for 5s, then they open slowly over 3s and blink as usual. */
+:is(.hero h1,.pin) .eyes{animation:wake 3s 5s cubic-bezier(.45,0,.4,1) both,blink 7s 8s infinite}
+@keyframes wake{from{transform:scaleY(0)}to{transform:scaleY(1)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
