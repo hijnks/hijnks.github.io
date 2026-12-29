@@ -194,18 +194,17 @@ const watch=new ResizeObserver(measure); watch.observe(document.body);
 </script>
 
 <style>
-.peek{position:fixed;inset:0;z-index:4;overflow:hidden;pointer-events:none;visibility:hidden}
+.peek{position:fixed;z-index:4;overflow:hidden;pointer-events:none;visibility:hidden}  /* a small window pinned to one screen edge */
 .peek.on{visibility:visible}
-.peek svg{position:absolute;width:1px;height:1px;overflow:visible}
 .peek [data-k]{transition:transform .4s cubic-bezier(.45,0,.25,1)}
 </style>
-<div class="peek" aria-hidden="true"><svg><g data-at>
+<svg class="peek" aria-hidden="true"><g data-at>
 <g data-k="slide"><g data-k="tilt">
 <path fill="#3A3145" d="M-116 700V-173.1C-116-217.1-80.8-240-28-240S60-217.1 60-173.1V700Z"/>
 <g fill="#EDE8F2" transform="translate(-40 -168) scale(.46)"><g data-k="look"><g data-k="lid"><path d="M31.5-11.7L118.5-21A43.8 43.8 0 0 1 31.5-11.7ZM-31.5-11.7L-118.5-21A43.8 43.8 0 0 0-31.5-11.7Z"/></g></g></g>
 </g></g>
 <g data-hands fill="#5A4F68" stroke="#17131C" stroke-width="3.5"></g>
-</g></svg></div>
+</g></svg>
 <script>
 /* Lean: peeks in from any edge of the screen, has a look around, and slips back out in his own time. */
 {
@@ -230,7 +229,7 @@ const SCENE=[
  [12200,'body','hide',1200],[13500,'f2','off',200],[13650,'f1','off',200],[13800,'f0','off',200],
  [14100,'end']];
 
-const peek=document.querySelector('.peek'), svg=peek.firstChild, at=svg.querySelector('[data-at]'), hands=svg.querySelector('[data-hands]');
+const peek=document.querySelector('.peek'), svg=peek, at=svg.querySelector('[data-at]'), hands=svg.querySelector('[data-hands]');
 const calm=matchMedia('(prefers-reduced-motion:reduce)');
 const part=Object.fromEntries([...svg.querySelectorAll('[data-k]')].map(e=>[e.dataset.k,e]));
 const put=(e,to,ms)=>{ e.style.transitionDuration=ms+'ms'; e.style.transform=to; };
@@ -247,7 +246,7 @@ const act=(k,to,ms)=>{
 };
 // Try spots along every edge and keep the clearest, preferring an edge he didn't just use.
 const pick=()=>{
-  const W=peek.clientWidth, H=peek.clientHeight, u=Math.min(1.05,Math.max(.5,W/1300),H/480);
+  const W=document.documentElement.clientWidth, H=innerHeight, u=Math.min(1.05,Math.max(.5,W/1300),H/480);
   const busy=[...document.querySelectorAll(AVOID)].map(e=>e.getBoundingClientRect());
   let best;
   for(const edge of ['right','left','top','bottom']) for(let i=0;i<8;i++){
@@ -267,7 +266,9 @@ const visit=(force)=>{
   if(document.hidden) return later(visit,5000);
   const {edge,side,p,u}={...pick(),...force}, flip=side?edge==='left':Math.random()<.5;
   last=edge; pose=POSE[side?'side':'flat'];
-  svg.style.cssText=side?`${edge}:0;top:${p}px`:`${edge}:0;left:${p}px`;
+  const w=(side?300:440)*u, h=(side?840:300)*u;         // his window: flush with the edge, so the edge itself cuts him off
+  svg.style.cssText=`${edge}:0;${side?'top':'left'}:${p-(side?h:w)/2}px;width:${w}px;height:${h}px`;
+  svg.setAttribute('viewBox',side?`${edge==='right'?-w:0} ${-h/2} ${w} ${h}`:`${-w/2} ${edge==='bottom'?-h:0} ${w} ${h}`);
   at.setAttribute('transform',side?`scale(${flip?-u:u} ${u}) translate(28 0)`:`scale(${flip?-u:u} ${edge==='top'?-u:u}) translate(0 90)`);
   hands.innerHTML=pose.hands.map(([x,y],i)=>`<rect class="f${i%3}" data-k x="${x}" y="${y}" width="${side?60:19}" height="${side?19:60}" rx="9.5"/>`).join('');
   act('body','hide',0); act('look',[0,0],0); act('lid',1,0); for(const f of ['f0','f1','f2']) act(f,'off',0);
