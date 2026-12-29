@@ -32,6 +32,9 @@ h2{font-weight:500;letter-spacing:-.03em;line-height:1.05}
 a:focus-visible{outline:3px solid var(--ember);outline-offset:4px}
 .eyes{transform-box:fill-box;transform-origin:50% 60%;animation:blink 7s infinite}
 @keyframes blink{0%,94%,100%{transform:scaleY(1)}96.5%{transform:scaleY(.08)}}
+/* The logo starts asleep: eyes shut for 5s, a groggy half-open, then awake and blinking as usual. */
+:is(.hero h1,.pin) .eyes{animation:wake 6.25s both,blink 7s 6.25s infinite}
+@keyframes wake{0%,80%{transform:scaleY(.2)}86%{transform:scaleY(.45)}91%{transform:scaleY(.2)}100%{transform:scaleY(1)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -46,7 +49,22 @@ a:focus-visible{outline:3px solid var(--ember);outline-offset:4px}
 .say h2{font-size:clamp(34px,5vw,60px)}
 .say p{color:var(--haze);font-size:19px;max-width:24em}
 </style>
-<header class="hero band"><div class="in">
+<style>
+.hero{position:relative;z-index:0}
+.lean{display:none;position:absolute;right:0;z-index:-1;pointer-events:none}   /* behind the logo and the words */
+.lean.on{display:block}
+.hero .lean{width:auto;max-height:none;overflow:hidden}
+.lean g{transition:transform .4s cubic-bezier(.45,0,.25,1)}
+</style>
+<header class="hero band">
+<svg class="lean" viewBox="52 60 210 420" aria-hidden="true">
+<g data-k="x"><g transform="translate(290 300)"><g data-k="r"><g transform="translate(-290 -300)">
+<path fill="#3A3145" d="M174 700V126.9C174 82.9 209.2 60 262 60S350 82.9 350 126.9V700Z"/>
+<g fill="#EDE8F2" transform="translate(250 132) scale(.46)"><g data-k="look"><g data-k="lid"><path d="M31.5-11.7L118.5-21A43.8 43.8 0 0 1 31.5-11.7ZM-31.5-11.7L-118.5-21A43.8 43.8 0 0 0-31.5-11.7Z"/></g></g></g>
+</g></g></g></g>
+<g fill="#5A4F68" stroke="#17131C" stroke-width="3.5"><g data-k="f0"><rect x="232" y="296" width="60" height="19" rx="9.5"/></g><g data-k="f1"><rect x="229" y="316" width="60" height="19" rx="9.5"/></g><g data-k="f2"><rect x="233" y="336" width="60" height="19" rx="9.5"/></g></g>
+</svg>
+<div class="in">
 <h1><svg viewBox="12 32 517 221" role="img" aria-label="hijnks" preserveAspectRatio="xMinYMid meet">
 <g fill="none" stroke="#EDE8F2" stroke-width="15" stroke-linecap="round" stroke-linejoin="round">
 <path d="M20 40V200M20 145A35 35 0 0 1 90 145V200"/>
@@ -186,6 +204,80 @@ addEventListener('scroll',wake,{passive:true});
 addEventListener('resize',measure);
 calm.addEventListener('change',measure);
 const watch=new ResizeObserver(measure); watch.observe(document.body);
+}
+</script>
+
+<script>
+/* Lean: peeks in from the right edge of the opening screen, and bolts when you scroll, tap or point at them. */
+{
+const FIRST=2200, AGAIN=15000, CAUGHT=9000;  // wait before the first peek, between peeks, and after being caught (ms)
+// one line per move: [start (ms), part, position, how long it takes (ms)]
+const SCENE=[
+ [0,'f0','translate(0px,0px)',160],[130,'f1','translate(0px,0px)',160],[260,'f2','translate(0px,0px)',160],
+ [800,'x','translate(62px,0px)',900],[800,'r','rotate(-14deg)',900],          // one eye
+ [1950,'look','translate(-22px,0px)',200],[2400,'look','translate(0px,0px)',200],
+ [2750,'x','translate(0px,0px)',850],[2750,'r','rotate(-38deg)',850],         // all the way in
+ [3050,'lid','scale(1,.07)',100],[3230,'lid','scale(1,1)',180],
+ [4000,'look','translate(-26px,8px)',180],[4500,'lid','scale(1,.07)',80],[4540,'look','translate(18px,0px)',160],[4620,'lid','scale(1,1)',140],
+ [5150,'look','translate(0px,5px)',200],[5300,'lid','scale(1,.5)',220],       // squints at you
+ [6200,'bolt']];
+const HIDE={x:'translate(120px,0px)',r:'rotate(2deg)',look:'translate(0px,0px)',lid:'scale(1,1)',f0:'translate(36px,0px)',f1:'translate(39px,0px)',f2:'translate(35px,0px)'};
+const STILL={...HIDE,x:'translate(0px,0px)',r:'rotate(-38deg)',f0:'translate(0px,0px)',f1:'translate(0px,0px)',f2:'translate(0px,0px)'};
+
+const hero=document.querySelector('.hero'), lean=hero.querySelector('.lean'), word=hero.querySelector('h1 svg'), say=hero.querySelector('.say');
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+const part=Object.fromEntries([...lean.querySelectorAll('[data-k]')].map(e=>[e.dataset.k,e]));
+const move=(k,to,ms)=>{ part[k].style.transitionDuration=ms+'ms'; part[k].style.transform=to; };
+let timers=[], out=false;
+const stop=()=>{ timers.forEach(clearTimeout); timers=[]; };
+const later=(f,ms)=>timers.push(setTimeout(f,ms));
+
+// Sits in the roomier of the two gaps beside the "s": above it (wide screens) or below it (phones).
+const place=()=>{
+  const h=hero.getBoundingClientRect(), w={top:word.getBoundingClientRect().top-h.top,W:word.clientWidth,H:word.clientHeight};
+  const k=Math.min(w.W/517,w.H/221), mid=w.top+w.H/2, above=mid-33*k, below=mid+65*k, floor=say.offsetTop;
+  const max=Math.min(1.15,Math.max(.5,innerWidth/1300)), over=(above-8-66)/184, under=(floor-below)/150; // 66: clear of the top bar
+  const top=over>=Math.min(.75,under), size=Math.max(.4,Math.min(max,top?over:under));
+  lean.style.height=420*size+'px'; lean.style.width=210*size+'px';
+  lean.style.top=(top?above-8-(258-60)*size:below+6-(88-60)*size)+'px';
+};
+const bolt=wait=>{
+  stop(); out=false;
+  move('lid','scale(1,1.12)',90); move('x','translate(-8px,0px)',110); move('r','rotate(-42deg)',110);
+  later(()=>{ move('x',HIDE.x,190); move('r',HIDE.r,190); },120);
+  [2,1,0].forEach((n,i)=>later(()=>move('f'+n,HIDE['f'+n],120),650+i*130));
+  later(()=>{ move('lid',HIDE.lid,0); move('look',HIDE.look,0); },700);
+  later(peek,wait);
+};
+const peek=()=>{
+  stop();
+  if(scrollY>8||document.hidden) return;   // the scroll and visibility listeners below try again
+  out=true;
+  for(const [at,k,to,ms] of SCENE) later(()=>k==='bolt'?bolt(AGAIN):move(k,to,ms),at);
+};
+const start=()=>{
+  stop(); out=false; place(); lean.classList.add('on');
+  for(const k in HIDE) move(k,(calm.matches?STILL:HIDE)[k],0);
+  if(!calm.matches) later(peek,FIRST);
+};
+const caught=e=>{
+  if(!out||calm.matches) return;
+  const b=lean.getBoundingClientRect();
+  if(e.clientX>b.left+b.width*.1&&e.clientY>b.top&&e.clientY<b.bottom) bolt(CAUGHT);
+};
+start();
+addEventListener('resize',place);
+document.fonts?.ready.then(place);
+calm.addEventListener('change',start);
+addEventListener('pointerdown',caught); addEventListener('pointermove',caught,{passive:true});
+let was=scrollY>8;
+addEventListener('scroll',()=>{
+  const now=scrollY>8;
+  if(now&&out) bolt(CAUGHT);
+  if(was&&!now&&!out&&!calm.matches){ stop(); [0,1,2].forEach(n=>move('f'+n,HIDE['f'+n],120)); move('x',HIDE.x,190); move('r',HIDE.r,190); later(peek,FIRST); }
+  was=now;
+},{passive:true});
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&!out&&!calm.matches&&scrollY<=8){ stop(); later(peek,FIRST); } });
 }
 </script>
 </body>
