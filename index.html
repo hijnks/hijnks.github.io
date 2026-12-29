@@ -49,22 +49,7 @@ a:focus-visible{outline:3px solid var(--ember);outline-offset:4px}
 .say h2{font-size:clamp(34px,5vw,60px)}
 .say p{color:var(--haze);font-size:19px;max-width:24em}
 </style>
-<style>
-.hero{position:relative;z-index:0}
-.lean{display:none;position:absolute;right:0;z-index:-1;pointer-events:none}   /* behind the logo and the words */
-.lean.on{display:block}
-.hero .lean{width:auto;max-height:none;overflow:hidden}
-.lean g{transition:transform .4s cubic-bezier(.45,0,.25,1)}
-</style>
-<header class="hero band">
-<svg class="lean" viewBox="52 60 210 420" aria-hidden="true">
-<g data-k="x"><g transform="translate(290 300)"><g data-k="r"><g transform="translate(-290 -300)">
-<path fill="#3A3145" d="M174 700V126.9C174 82.9 209.2 60 262 60S350 82.9 350 126.9V700Z"/>
-<g fill="#EDE8F2" transform="translate(250 132) scale(.46)"><g data-k="look"><g data-k="lid"><path d="M31.5-11.7L118.5-21A43.8 43.8 0 0 1 31.5-11.7ZM-31.5-11.7L-118.5-21A43.8 43.8 0 0 0-31.5-11.7Z"/></g></g></g>
-</g></g></g></g>
-<g fill="#5A4F68" stroke="#17131C" stroke-width="3.5"><g data-k="f0"><rect x="232" y="296" width="60" height="19" rx="9.5"/></g><g data-k="f1"><rect x="229" y="316" width="60" height="19" rx="9.5"/></g><g data-k="f2"><rect x="233" y="336" width="60" height="19" rx="9.5"/></g></g>
-</svg>
-<div class="in">
+<header class="hero band"><div class="in">
 <h1><svg viewBox="12 32 517 221" role="img" aria-label="hijnks" preserveAspectRatio="xMinYMid meet">
 <g fill="none" stroke="#EDE8F2" stroke-width="15" stroke-linecap="round" stroke-linejoin="round">
 <path d="M20 40V200M20 145A35 35 0 0 1 90 145V200"/>
@@ -143,6 +128,7 @@ footer a:hover{color:var(--ember);text-decoration-color:currentColor}
 .pin{display:none}
 .motion .pin{display:block;position:fixed;z-index:3;top:0;left:0;transform-origin:0 0;overflow:visible;pointer-events:none}
 .motion .app h2{transform-origin:0 50%}
+.motion .app{overflow-x:clip}                               /* the oversized laptop must not widen the page on phones */
 </style>
 <script>
 {
@@ -207,77 +193,90 @@ const watch=new ResizeObserver(measure); watch.observe(document.body);
 }
 </script>
 
+<style>
+.peek{position:fixed;inset:0;z-index:4;overflow:hidden;pointer-events:none;visibility:hidden}
+.peek.on{visibility:visible}
+.peek svg{position:absolute;width:1px;height:1px;overflow:visible}
+.peek [data-k]{transition:transform .4s cubic-bezier(.45,0,.25,1)}
+</style>
+<div class="peek" aria-hidden="true"><svg><g data-at>
+<g data-k="slide"><g data-k="tilt">
+<path fill="#3A3145" d="M-116 700V-173.1C-116-217.1-80.8-240-28-240S60-217.1 60-173.1V700Z"/>
+<g fill="#EDE8F2" transform="translate(-40 -168) scale(.46)"><g data-k="look"><g data-k="lid"><path d="M31.5-11.7L118.5-21A43.8 43.8 0 0 1 31.5-11.7ZM-31.5-11.7L-118.5-21A43.8 43.8 0 0 0-31.5-11.7Z"/></g></g></g>
+</g></g>
+<g data-hands fill="#5A4F68" stroke="#17131C" stroke-width="3.5"></g>
+</g></svg></div>
 <script>
-/* Lean: peeks in from the right edge of the opening screen, and bolts when you scroll, tap or point at them. */
+/* Lean: peeks in from any edge of the screen, has a look around, and slips back out in his own time. */
 {
-const FIRST=2200, AGAIN=15000, CAUGHT=9000;  // wait before the first peek, between peeks, and after being caught (ms)
-// one line per move: [start (ms), part, position, how long it takes (ms)]
+const FIRST=10000;              // wait before his first visit (ms); the logo finishes waking up at 8000
+const AWAY=[35000,70000];       // he stays away for a random time between these (ms)
+const AVOID='.pin,.say h2,.say p,.app h2,.lead,.app li,.get,footer p,footer a'; // he picks spots clear of these when he can
+// Poses: [across, up, tilt]. "side" is drawn for the right edge, "flat" for the bottom; the left and top reuse them.
+const POSE={
+ side:{hide:[120,0,2],one:[62,0,-14],all:[0,0,-38],hands:[[-58,-4],[-61,16],[-57,36]],off:'translate(40px,0px)'},
+ flat:{hide:[28,180,0],one:[28,46,0],all:[28,0,-10],hands:[[-152,-114],[-131,-117],[-110,-113],[112,-113],[133,-117],[154,-114]],off:'translate(0px,40px)'}};
+// One line per move: [start (ms), part, position, how long it takes (ms)]
 const SCENE=[
- [0,'f0','translate(0px,0px)',160],[130,'f1','translate(0px,0px)',160],[260,'f2','translate(0px,0px)',160],
- [800,'x','translate(62px,0px)',900],[800,'r','rotate(-14deg)',900],          // one eye
- [1950,'look','translate(-22px,0px)',200],[2400,'look','translate(0px,0px)',200],
- [2750,'x','translate(0px,0px)',850],[2750,'r','rotate(-38deg)',850],         // all the way in
- [3050,'lid','scale(1,.07)',100],[3230,'lid','scale(1,1)',180],
- [4000,'look','translate(-26px,8px)',180],[4500,'lid','scale(1,.07)',80],[4540,'look','translate(18px,0px)',160],[4620,'lid','scale(1,1)',140],
- [5150,'look','translate(0px,5px)',200],[5300,'lid','scale(1,.5)',220],       // squints at you
- [6200,'bolt']];
-const HIDE={x:'translate(120px,0px)',r:'rotate(2deg)',look:'translate(0px,0px)',lid:'scale(1,1)',f0:'translate(36px,0px)',f1:'translate(39px,0px)',f2:'translate(35px,0px)'};
-const STILL={...HIDE,x:'translate(0px,0px)',r:'rotate(-38deg)',f0:'translate(0px,0px)',f1:'translate(0px,0px)',f2:'translate(0px,0px)'};
+ [0,'f0','in',180],[150,'f1','in',180],[300,'f2','in',180],
+ [1000,'body','one',1100],                                                      // just the eyes
+ [2400,'look',[-22,0],220],[3000,'look',[20,0],260],[3500,'look',[0,0],220],
+ [3900,'body','all',1100],                                                      // leans in
+ [4300,'lid',.07,100],[4480,'lid',1,200],
+ [5500,'look',[-26,8],200],[6300,'lid',.07,80],[6340,'look',[18,0],160],[6420,'lid',1,140],
+ [7200,'look',[0,5],220],[7400,'lid',.5,260],[8800,'lid',1,300],                // squints at you, lets it go
+ [9500,'look',[0,0],220],[9800,'body','one',1300],                              // eases back
+ [11400,'lid',.07,110],[11600,'lid',1,200],
+ [12200,'body','hide',1200],[13500,'f2','off',200],[13650,'f1','off',200],[13800,'f0','off',200],
+ [14100,'end']];
 
-const hero=document.querySelector('.hero'), lean=hero.querySelector('.lean'), word=hero.querySelector('h1 svg'), say=hero.querySelector('.say');
+const peek=document.querySelector('.peek'), svg=peek.firstChild, at=svg.querySelector('[data-at]'), hands=svg.querySelector('[data-hands]');
 const calm=matchMedia('(prefers-reduced-motion:reduce)');
-const part=Object.fromEntries([...lean.querySelectorAll('[data-k]')].map(e=>[e.dataset.k,e]));
-const move=(k,to,ms)=>{ part[k].style.transitionDuration=ms+'ms'; part[k].style.transform=to; };
-let timers=[], out=false;
+const part=Object.fromEntries([...svg.querySelectorAll('[data-k]')].map(e=>[e.dataset.k,e]));
+const put=(e,to,ms)=>{ e.style.transitionDuration=ms+'ms'; e.style.transform=to; };
+const any=(a,b)=>a+Math.random()*(b-a);
+let timers=[], last='', pose;
 const stop=()=>{ timers.forEach(clearTimeout); timers=[]; };
 const later=(f,ms)=>timers.push(setTimeout(f,ms));
 
-// Sits in the roomier of the two gaps beside the "s": above it (wide screens) or below it (phones).
-const place=()=>{
-  const h=hero.getBoundingClientRect(), w={top:word.getBoundingClientRect().top-h.top,W:word.clientWidth,H:word.clientHeight};
-  const k=Math.min(w.W/517,w.H/221), mid=w.top+w.H/2, above=mid-33*k, below=mid+65*k, floor=say.offsetTop;
-  const max=Math.min(1.15,Math.max(.5,innerWidth/1300)), over=(above-8-66)/184, under=(floor-below)/150; // 66: clear of the top bar
-  const top=over>=Math.min(.75,under), size=Math.max(.4,Math.min(max,top?over:under));
-  lean.style.height=420*size+'px'; lean.style.width=210*size+'px';
-  lean.style.top=(top?above-8-(258-60)*size:below+6-(88-60)*size)+'px';
+const act=(k,to,ms)=>{
+  if(k==='body'){ const [x,y,r]=pose[to]; put(part.slide,`translate(${x}px,${y}px)`,ms); put(part.tilt,`rotate(${r}deg)`,ms); }
+  else if(k==='look') put(part.look,`translate(${to[0]}px,${to[1]}px)`,ms);
+  else if(k==='lid') put(part.lid,`scale(1,${to})`,ms);
+  else hands.querySelectorAll('.'+k).forEach(e=>put(e,to==='in'?'translate(0px,0px)':pose.off,ms));
 };
-const bolt=wait=>{
-  stop(); out=false;
-  move('lid','scale(1,1.12)',90); move('x','translate(-8px,0px)',110); move('r','rotate(-42deg)',110);
-  later(()=>{ move('x',HIDE.x,190); move('r',HIDE.r,190); },120);
-  [2,1,0].forEach((n,i)=>later(()=>move('f'+n,HIDE['f'+n],120),650+i*130));
-  later(()=>{ move('lid',HIDE.lid,0); move('look',HIDE.look,0); },700);
-  later(peek,wait);
+// Try spots along every edge and keep the clearest, preferring an edge he didn't just use.
+const pick=()=>{
+  const W=peek.clientWidth, H=peek.clientHeight, u=Math.min(1.05,Math.max(.5,W/1300),H/480);
+  const busy=[...document.querySelectorAll(AVOID)].map(e=>e.getBoundingClientRect());
+  let best;
+  for(const edge of ['right','left','top','bottom']) for(let i=0;i<8;i++){
+    const side=edge==='right'||edge==='left';
+    const p=side?any(236*u,Math.max(236*u,H-150*u)):any(175*u,Math.max(175*u,W-175*u)); // where along the edge
+    const w=side?190*u:340*u, h=side?300*u:155*u;
+    const x=side?(edge==='left'?0:W-w):p-w/2, y=side?p-230*u:(edge==='top'?0:H-h);
+    let hit=0;
+    for(const b of busy) hit+=Math.max(0,Math.min(x+w,b.right)-Math.max(x,b.left))*Math.max(0,Math.min(y+h,b.bottom)-Math.max(y,b.top));
+    const cost=hit/(w*h)+(edge===last?.6:0)+Math.random()*.12;
+    if(!best||cost<best.cost) best={edge,side,p,u,cost,hit:hit/(w*h)};
+  }
+  return best;
 };
-const peek=()=>{
+const visit=(force)=>{
   stop();
-  if(scrollY>8||document.hidden) return;   // the scroll and visibility listeners below try again
-  out=true;
-  for(const [at,k,to,ms] of SCENE) later(()=>k==='bolt'?bolt(AGAIN):move(k,to,ms),at);
+  if(document.hidden) return later(visit,5000);
+  const {edge,side,p,u}={...pick(),...force}, flip=side?edge==='left':Math.random()<.5;
+  last=edge; pose=POSE[side?'side':'flat'];
+  svg.style.cssText=side?`${edge}:0;top:${p}px`:`${edge}:0;left:${p}px`;
+  at.setAttribute('transform',side?`scale(${flip?-u:u} ${u}) translate(28 0)`:`scale(${flip?-u:u} ${edge==='top'?-u:u}) translate(0 90)`);
+  hands.innerHTML=pose.hands.map(([x,y],i)=>`<rect class="f${i%3}" data-k x="${x}" y="${y}" width="${side?60:19}" height="${side?19:60}" rx="9.5"/>`).join('');
+  act('body','hide',0); act('look',[0,0],0); act('lid',1,0); for(const f of ['f0','f1','f2']) act(f,'off',0);
+  peek.classList.add('on'); svg.getBoundingClientRect();  // settle offstage before moving
+  for(const [t,k,to,ms] of SCENE) later(()=>{ if(k==='end'){ peek.classList.remove('on'); later(visit,any(...AWAY)); } else act(k,to,ms); },t);
 };
-const start=()=>{
-  stop(); out=false; place(); lean.classList.add('on');
-  for(const k in HIDE) move(k,(calm.matches?STILL:HIDE)[k],0);
-  if(!calm.matches) later(peek,FIRST);
-};
-const caught=e=>{
-  if(!out||calm.matches) return;
-  const b=lean.getBoundingClientRect();
-  if(e.clientX>b.left+b.width*.1&&e.clientY>b.top&&e.clientY<b.bottom) bolt(CAUGHT);
-};
+const start=()=>{ stop(); peek.classList.remove('on'); if(!calm.matches) later(visit,FIRST); };
 start();
-addEventListener('resize',place);
-document.fonts?.ready.then(place);
 calm.addEventListener('change',start);
-addEventListener('pointerdown',caught); addEventListener('pointermove',caught,{passive:true});
-let was=scrollY>8;
-addEventListener('scroll',()=>{
-  const now=scrollY>8;
-  if(now&&out) bolt(CAUGHT);
-  if(was&&!now&&!out&&!calm.matches){ stop(); [0,1,2].forEach(n=>move('f'+n,HIDE['f'+n],120)); move('x',HIDE.x,190); move('r',HIDE.r,190); later(peek,FIRST); }
-  was=now;
-},{passive:true});
-document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&!out&&!calm.matches&&scrollY<=8){ stop(); later(peek,FIRST); } });
 }
 </script>
 </body>
